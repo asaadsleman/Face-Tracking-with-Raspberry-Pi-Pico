@@ -2,22 +2,22 @@ import cv2
 import serial
 import time
 
-# TODO: Change to your correct port
+# 🔧 CHANGE THIS TO MATCH YOUR SYSTEM
 ser = serial.Serial("COM3", 115200)
 time.sleep(2)
 
 cap = cv2.VideoCapture(0)
 
-# Load Haar cascade
 face_cascade = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
 )
 
 FRAME_WIDTH = 640
+SMOOTHING = 0.2
+previous_angle = 90
 
 def map_value(x, in_min, in_max, out_min, out_max):
-    # TODO: Implement linear mapping function
-    return 0
+    return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
 
 while True:
     ret, frame = cap.read()
@@ -32,16 +32,21 @@ while True:
     for (x, y, w, h) in faces:
         face_center_x = x + w // 2
 
-        # Draw rectangle
         cv2.rectangle(frame, (x, y), (x+w, y+h), (0,255,0), 2)
 
-        # TODO:
-        # 1. Map face_center_x (0–640)
-        #    to servo angle (0–180)
-        # 2. Convert to integer
-        # 3. Send over serial
+        # Map face position to servo angle
+        angle = map_value(face_center_x, 0, FRAME_WIDTH, 0, 180)
 
-        break  # Only track first face
+        # Clamp
+        angle = max(0, min(180, angle))
+
+        # Smooth motion
+        angle = previous_angle + (angle - previous_angle) * SMOOTHING
+        previous_angle = angle
+
+        ser.write(f"{int(angle)}\n".encode())
+
+        break
 
     cv2.imshow("Face Tracker", frame)
 
@@ -50,3 +55,4 @@ while True:
 
 cap.release()
 cv2.destroyAllWindows()
+ser.close()
